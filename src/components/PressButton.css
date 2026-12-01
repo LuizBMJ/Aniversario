@@ -1,0 +1,34 @@
+.pbtn {
+  width: var(--btn-d, 300px);
+  height: var(--btn-d, 300px);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  transition: transform 0.12s ease-out;
+}
+
+/* afundadinha enquanto o dedo está apertando */
+.pbtn:active {
+  transform: scale(0.94);
+}
+
+.pbtn:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 8px;
+  border-radius: 50%;
+}
+
+.pbtn__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: 50% 60%;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}

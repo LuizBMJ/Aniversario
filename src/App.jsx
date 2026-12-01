@@ -1,122 +1,104 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import PressButton from './components/PressButton.jsx'
+import Letter from './components/Letter.jsx'
+import { CONFIG } from './config.js'
+import { tick } from './lib/sfx.js'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+const FINALE_MS = 900 // duração da transição suave para a carta
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+function copyFor(clicks, total) {
+  if (clicks >= total) {
+    return {
+      line1: 'Pronto!',
+      line2: 'Agora vem a surpresa',
+      hint: 'Feliz aniversário!',
+    }
+  }
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+  const remaining = total - clicks
+  const { start, going, almost, last } = CONFIG.copy
+  let c = start
+  if (clicks > 0) c = going
+  if (clicks > 0 && remaining <= 3) c = almost
+  if (clicks > 0 && remaining === 1) c = last
+  return { ...c, line2: c.line2.replace('{n}', remaining) }
 }
 
-export default App
+export default function App() {
+  const total = CONFIG.clicksRequired
+  const [clicks, setClicks] = useState(0)
+  const [phase, setPhase] = useState('button') // button -> finale -> letter
+
+  const clicksRef = useRef(0)
+  const audioRef = useRef(null)
+  const timers = useRef([])
+
+  // Prepara o áudio logo no início para tocar sem atraso no final.
+  useEffect(() => {
+    const audio = new Audio(CONFIG.audioSrc)
+    audio.preload = 'auto'
+    audio.volume = CONFIG.audioVolume
+    audioRef.current = audio
+    return () => audio.pause()
+  }, [])
+
+  useEffect(() => {
+    const list = timers.current
+    return () => list.forEach(clearTimeout)
+  }, [])
+
+  const later = (fn, ms) => {
+    timers.current.push(setTimeout(fn, ms))
+  }
+
+  const handleActivate = useCallback(() => {
+    if (phase !== 'button' || clicksRef.current >= total) return
+
+    const next = clicksRef.current + 1
+    clicksRef.current = next
+    setClicks(next)
+    if (CONFIG.clickSound) tick(next, total)
+    if (navigator.vibrate) navigator.vibrate(next === total ? [30, 40, 70] : 18)
+
+    if (next === total) {
+      setPhase('finale')
+      audioRef.current?.play().catch(() => {
+        // Sem arquivo de áudio ou bloqueado pelo navegador: segue sem música.
+      })
+      later(() => setPhase('letter'), FINALE_MS)
+    }
+  }, [phase, total])
+
+  const copy = copyFor(clicks, total)
+
+  return (
+    <div className="app" data-phase={phase}>
+      {phase !== 'letter' && (
+        <main className={`stage${phase === 'finale' ? ' is-leaving' : ''}`}>
+          <header className="stage__head">
+            <h1 className="headline" key={`${copy.line1}${copy.line2}`}>
+              <span className="headline__1">{copy.line1}</span>
+              <span className="headline__2">{copy.line2}</span>
+            </h1>
+          </header>
+
+          <PressButton
+            src={CONFIG.buttonImage}
+            onActivate={handleActivate}
+            disabled={phase !== 'button'}
+          />
+
+          <footer className="stage__foot">
+            <p className="counter" aria-live="polite">
+              {clicks} / {total}
+            </p>
+            <p className="hint">{copy.hint}</p>
+          </footer>
+        </main>
+      )}
+
+      {phase !== 'button' && <Letter data={CONFIG.letter} />}
+    </div>
+  )
+}

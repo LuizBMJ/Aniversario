@@ -1,0 +1,4 @@
+Coloque aqui o áudio de aniversário com o nome: parabens.mp3
+
+(Se quiser outro nome, altere "audioSrc" em src/config.js.)
+Se o arquivo não existir, o site funciona normalmente, só que sem música.
